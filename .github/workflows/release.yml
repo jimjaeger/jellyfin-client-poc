@@ -26,7 +26,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0             # hatch-vcs derives the version from the tags
@@ -49,7 +49,7 @@ jobs:
         run: |
           [ "v$VERSION" = "$GITHUB_REF_NAME" ] \
             || { echo "::error::Tag $GITHUB_REF_NAME built as $VERSION"; exit 1; }
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
@@ -65,7 +65,7 @@ jobs:
     permissions:
       id-token: write       # Trusted Publishing; also signs PEP 740 attestations
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/
@@ -83,7 +83,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/

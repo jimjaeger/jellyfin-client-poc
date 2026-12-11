@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v7
@@ -54,7 +54,7 @@ jobs:
           - { os: windows-latest, python: "3.13", resolution: highest }
           - { os: macos-latest, python: "3.13", resolution: highest }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v7
@@ -68,7 +68,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v7
@@ -88,7 +88,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0             # hatch-vcs needs the tags
@@ -121,7 +121,7 @@ jobs:
           /tmp/aiohttp/bin/python -c "import jellyfin_client.adapters.aiohttp"
           /tmp/httpx/bin/python   -c "import jellyfin_client.adapters.httpx"
           /tmp/http2/bin/python   -c "import h2, jellyfin_client.adapters.httpx"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: ci-dist  # "dist" is the release build's, in the same run when called
           path: dist/
