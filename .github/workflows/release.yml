@@ -1,0 +1,97 @@
+name: Release
+
+# v* tag          -> release version on TestPyPI + GitHub release
+# manual (main)   -> dev version (e.g. 0.0.2.dev3) on TestPyPI, to try the upload
+# Both run all of ci.yml first.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false   # never abort a half-finished upload
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0             # hatch-vcs derives the version from the tags
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: false        # no cache in a job whose output gets published
+      - run: uv build --no-sources
+      - run: uvx twine check --strict dist/*
+      - name: Read the version from the wheel
+        id: version
+        run: |
+          version=$(basename dist/*.whl | cut -d- -f2)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Built $version"
+      - name: On a tag, the version must be exactly the tag
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          [ "v$VERSION" = "$GITHUB_REF_NAME" ] \
+            || { echo "::error::Tag $GITHUB_REF_NAME built as $VERSION"; exit 1; }
+      - uses: actions/upload-artifact@v5
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish-testpypi:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: testpypi        # must match the environment name in the TestPyPI publisher
+      url: https://test.pypi.org/project/jellyfin-client-poc/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write       # Trusted Publishing; also signs PEP 740 attestations
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          # a re-run after a failed GitHub release finds the files already there
+          skip-existing: true
+
+  github-release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: publish-testpypi
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: dist
+          path: dist/
+      - name: Create GitHub release with the built files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$GITHUB_REF_NAME" in *a*|*b*|*rc*|*dev*) prerelease="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --generate-notes --verify-tag $prerelease

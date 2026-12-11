@@ -5,6 +5,9 @@ __pycache__/
 build/
 dist/
 
+# Written by hatch-vcs from the git tag
+src/jellyfin_client/_version.py
+
 # Environments and tool caches
 .venv/
 .mypy_cache/

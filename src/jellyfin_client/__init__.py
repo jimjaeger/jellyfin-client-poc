@@ -14,6 +14,7 @@ from ._async import (
 )
 from ._base import ClientInfo
 from ._sync import JellyfinClient, JellyfinWebSocket, RemoteControl, connect_to_address
+from ._version import __version__
 from .discovery import DiscoveredServer, async_discover_servers, discover_servers
 from .exceptions import (
     JellyfinApiError,
@@ -46,6 +47,7 @@ __all__ = [
     "Request",
     "Response",
     "SyncTransport",
+    "__version__",
     "async_connect_to_address",
     "async_discover_servers",
     "connect_to_address",

@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:              # release.yml runs the checks before it publishes
+
+permissions:
+  contents: read
+
+concurrency:
+  # Called from release.yml, github.workflow is "Release": the "-ci-" keeps
+  # this group apart from the caller's, which would otherwise deadlock.
+  group: ${{ github.workflow }}-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_COLOR: "1"
+  UV_PYTHON_PREFERENCE: only-managed
+
+jobs:
+  lint:
+    name: ruff + mypy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync              # installs the dev group by default
+      - run: uv run ruff check --output-format=github .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+
+  test:
+    name: pytest (py${{ matrix.python }}${{ matrix.resolution == 'lowest-direct' && ', lowest deps' || '' }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.12", "3.13", "3.14"]
+        resolution: [highest]
+        include:
+          # Lower bounds in pyproject.toml (aiohttp>=3.10, httpx>=0.27, websockets>=13)
+          - { os: ubuntu-latest, python: "3.12", resolution: lowest-direct }
+          # UDP discovery, threads and the event loop behave differently there
+          - { os: windows-latest, python: "3.13", resolution: highest }
+          - { os: macos-latest, python: "3.13", resolution: highest }
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --resolution ${{ matrix.resolution }}
+      - run: uv run pytest -ra
+
+  generated:
+    name: generated code up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync
+      # generate.py calls ruff, so uv run puts the venv's ruff on PATH
+      - run: uv run python tools/generate.py
+      - name: Fail if generated files differ from the committed ones
+        run: |
+          git add -N .
+          git diff --stat --exit-code -- src/jellyfin_client/generated src/jellyfin_client/_sync \
+            || { echo "::error::Run 'python tools/generate.py' and commit the result"; exit 1; }
+
+  build:
+    name: build sdist + wheel
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0             # hatch-vcs needs the tags
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv build --no-sources
+      - name: Check metadata
+        run: uvx twine check --strict dist/*
+      - name: Check wheel contents (py.typed, generated code, no tests)
+        run: |
+          uvx check-wheel-contents dist/*.whl
+          unzip -l dist/*.whl | tee files.txt
+          grep -q 'jellyfin_client/py.typed' files.txt
+          grep -q 'jellyfin_client/_version.py' files.txt
+          grep -q 'jellyfin_client/generated/_sync/endpoints.py' files.txt
+          if grep -q ' tests/' files.txt; then echo '::error::tests/ in wheel'; exit 1; fi
+      - name: Core imports without any extras (zero dependencies)
+        run: |
+          uv venv --python 3.12 /tmp/core
+          uv pip install --python /tmp/core dist/*.whl
+          /tmp/core/bin/python -c "import jellyfin_client as j; print(j.__version__, j.SPEC_VERSION)"
+          test "$(uv pip list --python /tmp/core --format freeze | wc -l)" -eq 1
+      - name: Each extra brings what its adapter imports
+        run: |
+          for extra in aiohttp httpx http2; do
+            uv venv --python 3.12 /tmp/$extra
+            uv pip install --python /tmp/$extra "$(ls dist/*.whl)[$extra]"
+          done
+          /tmp/aiohttp/bin/python -c "import jellyfin_client.adapters.aiohttp"
+          /tmp/httpx/bin/python   -c "import jellyfin_client.adapters.httpx"
+          /tmp/http2/bin/python   -c "import h2, jellyfin_client.adapters.httpx"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ci-dist  # "dist" is the release build's, in the same run when called
+          path: dist/
+          if-no-files-found: error

@@ -173,6 +173,19 @@ mypy
 ruff check .
 ```
 
+CI runs these on Linux (Python 3.12 to 3.14, and the lowest declared dependency
+versions), Windows and macOS, checks that the generated code matches the spec and builds
+the wheel.
+
+## Releases
+
+The version comes from the git tag (hatch-vcs). Pushing a tag `v0.0.2` runs all of CI,
+then publishes 0.0.2 to TestPyPI and creates the GitHub release. Starting the Release
+workflow by hand publishes a dev version such as `0.0.3.dev1` instead, to try the upload.
+
+TestPyPI needs a trusted publisher for this repository with workflow `release.yml` and
+environment `testpypi`.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

@@ -1,11 +1,12 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [project]
 name = "jellyfin-client-poc"
-version = "0.0.1"
+dynamic = ["version"]
 description = "Proof of concept: Jellyfin client with generated models, sync and async stacks and pluggable HTTP adapters"
+readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -28,6 +29,17 @@ dev = [
     "ruff>=0.8",
 ]
 
+[tool.hatch.version]
+source = "vcs"
+
+[tool.hatch.version.raw-options]
+# PyPI and TestPyPI reject local versions such as 0.0.2.dev3+g1a2b3c4
+local_scheme = "no-local-version"
+
+[tool.hatch.build.hooks.vcs]
+# Written at build and install time; not in git
+version-file = "src/jellyfin_client/_version.py"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/jellyfin_client"]
 
@@ -38,7 +50,11 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
-extend-exclude = ["src/jellyfin_client/generated", "src/jellyfin_client/_sync"]
+extend-exclude = [
+    "src/jellyfin_client/generated",
+    "src/jellyfin_client/_sync",
+    "src/jellyfin_client/_version.py",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ASYNC", "RUF"]
