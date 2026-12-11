@@ -109,7 +109,9 @@ class _DiscoveryProtocol(asyncio.DatagramProtocol):
         self._collector.add(data, addr)
 
     def error_received(self, exc: Exception) -> None:
-        # See discover_servers: an ICMP error for the query is not fatal.
+        # An ICMP error for the query, see discover_servers. On Windows the
+        # proactor loop stops reading after any error; that only costs replies
+        # for a unicast query, whose one host has just said nothing listens.
         _LOGGER.debug("Server discovery received an error: %s", exc)
 
 
@@ -123,6 +125,9 @@ async def async_discover_servers(
         transport, _ = await loop.create_datagram_endpoint(
             lambda: _DiscoveryProtocol(collector),
             family=socket.AF_INET,
+            # Bind before reading starts: the Windows proactor loop reads at
+            # once, and on an unbound socket that fails and ends all reading.
+            local_addr=("0.0.0.0", 0),
             allow_broadcast=True,
         )
     except OSError as err:
