@@ -21,6 +21,7 @@ from .._base import (
 from ..generated import models
 from ..generated._sync.endpoints import GeneratedApi
 from ..transport import SyncStreamResponse, SyncTransport, safe_url
+from .items import ItemEditor
 from .remote import RemoteControl
 
 
@@ -88,6 +89,11 @@ class JellyfinClient(GeneratedApi, ClientBase):
     def remote(self) -> RemoteControl:
         """Remote control of client sessions: pause, seek, volume, …"""
         return RemoteControl(self)
+
+    @cached_property
+    def items(self) -> ItemEditor:
+        """Item metadata: ``update()`` changes fields without clearing the rest."""
+        return ItemEditor(self)
 
     def authenticate(self, username: str, password: str) -> models.AuthenticationResult:
         """Log in with username and password and keep the access token."""

@@ -32,6 +32,7 @@ SYNC_REPLACEMENTS = {
     "asyncio": "time",
     "AsyncConnectCallback": "SyncConnectCallback",
     "AsyncGeneratedApi": "GeneratedApi",
+    "AsyncItemEditor": "ItemEditor",
     "AsyncJellyfinClient": "JellyfinClient",
     "AsyncJellyfinWebSocket": "JellyfinWebSocket",
     "AsyncRemoteControl": "RemoteControl",
@@ -244,6 +245,17 @@ def deprecated_note(op: dict[str, Any]) -> str:
     return "        Deprecated in the spec; the server still answers it.\n"
 
 
+# Notes for operations whose behaviour the spec does not tell, by operationId.
+OPERATION_NOTES = {
+    # Jellyfin.Api/Controllers/ItemUpdateController.cs assigns most fields
+    # from the body unconditionally.
+    "UpdateItem": (
+        "        Replaces the item's metadata: fields missing from ``body`` are cleared.\n"
+        "        To change some fields only, use ``client.items.update()``.\n"
+    ),
+}
+
+
 def render_method(
     path: str, http_method: str, op: dict[str, Any], sig: Signature, returns: str
 ) -> str:
@@ -260,7 +272,7 @@ def render_method(
     if returns != "None":
         request = f'return cast("{returns}", {request})'
     summary = docstring(op.get("summary") or op["operationId"])
-    note = deprecated_note(op)
+    note = deprecated_note(op) + OPERATION_NOTES.get(op["operationId"], "")
     if sig.upload and sig.upload[0] == "base64":
         note += "        Pass the raw bytes; they are sent base64-encoded as the server expects.\n"
     return (

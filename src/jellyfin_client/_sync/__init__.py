@@ -4,10 +4,12 @@
 """Client stack; tools/generate.py derives ``_sync`` from ``_async``."""
 
 from .client import JellyfinClient, connect_to_address
+from .items import ItemEditor
 from .remote import RemoteControl
 from .websocket import JellyfinWebSocket
 
 __all__ = [
+    "ItemEditor",
     "JellyfinClient",
     "JellyfinWebSocket",
     "RemoteControl",

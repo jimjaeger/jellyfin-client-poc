@@ -20,6 +20,7 @@ from .._base import (
 from ..generated import models
 from ..generated._async.endpoints import AsyncGeneratedApi
 from ..transport import AsyncStreamResponse, AsyncTransport, safe_url
+from .items import AsyncItemEditor
 from .remote import AsyncRemoteControl
 
 
@@ -87,6 +88,11 @@ class AsyncJellyfinClient(AsyncGeneratedApi, ClientBase):
     def remote(self) -> AsyncRemoteControl:
         """Remote control of client sessions: pause, seek, volume, …"""
         return AsyncRemoteControl(self)
+
+    @cached_property
+    def items(self) -> AsyncItemEditor:
+        """Item metadata: ``update()`` changes fields without clearing the rest."""
+        return AsyncItemEditor(self)
 
     async def authenticate(self, username: str, password: str) -> models.AuthenticationResult:
         """Log in with username and password and keep the access token."""

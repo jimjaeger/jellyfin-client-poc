@@ -9,13 +9,20 @@ Pick a stack and plug in a transport adapter:
 """
 
 from ._async import (
+    AsyncItemEditor,
     AsyncJellyfinClient,
     AsyncJellyfinWebSocket,
     AsyncRemoteControl,
     async_connect_to_address,
 )
 from ._base import ClientInfo
-from ._sync import JellyfinClient, JellyfinWebSocket, RemoteControl, connect_to_address
+from ._sync import (
+    ItemEditor,
+    JellyfinClient,
+    JellyfinWebSocket,
+    RemoteControl,
+    connect_to_address,
+)
 from ._version import __version__
 from .discovery import DiscoveredServer, async_discover_servers, discover_servers
 from .exceptions import (
@@ -31,12 +38,14 @@ from .transport import AsyncTransport, Request, Response, SyncTransport
 
 __all__ = [
     "SPEC_VERSION",
+    "AsyncItemEditor",
     "AsyncJellyfinClient",
     "AsyncJellyfinWebSocket",
     "AsyncRemoteControl",
     "AsyncTransport",
     "ClientInfo",
     "DiscoveredServer",
+    "ItemEditor",
     "JellyfinApiError",
     "JellyfinAuthError",
     "JellyfinClient",

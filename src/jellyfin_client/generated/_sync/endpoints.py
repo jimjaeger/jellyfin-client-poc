@@ -1621,6 +1621,8 @@ class GeneratedApi:
         """Updates an item.
 
         POST /Items/{itemId}
+        Replaces the item's metadata: fields missing from ``body`` are cleared.
+        To change some fields only, use ``client.items.update()``.
         """
         self._request("POST", f"/Items/{_quote(item_id)}", json=body)
 

@@ -20,6 +20,7 @@ from jellyfin_client import (
 from .conftest import (
     DOWNLOAD_CHUNK,
     DOWNLOAD_CHUNKS,
+    ITEM,
     PUBLIC_INFO,
     TOKEN,
     USER_ID,
@@ -121,6 +122,44 @@ async def test_remote_commands(fake_server: FakeServer, stack: Stack, client: An
     )
     assert volume["json"] == {"Name": "SetVolume", "Arguments": {"Volume": "40"}}
     assert mute["json"] == {"Name": "Mute"}
+
+
+async def test_item_update_keeps_the_other_fields(
+    fake_server: FakeServer, stack: Stack, client: Any
+) -> None:
+    # POST /Items/{id} clears every field missing from the body, so the helper
+    # sends the whole item with the change applied.
+    sent = await stack.call(client.items.update, "item-1", {"Genres": ["Drama", "Test"]})
+
+    read, write = fake_server.requests
+    assert (read["method"], read["path"], read["query"]) == (
+        "GET",
+        "/Items/item-1",
+        {"userId": USER_ID},
+    )
+    assert (write["method"], write["path"]) == ("POST", "/Items/item-1")
+    assert write["json"] == {**ITEM, "Genres": ["Drama", "Test"]}
+    assert sent == write["json"]
+
+
+async def test_item_update_with_explicit_user(fake_server: FakeServer, stack: Stack) -> None:
+    # With an API key the client has no user of its own.
+    client = stack.client(fake_server.url, token=TOKEN)
+
+    await stack.call(client.items.update, "item-1", {"Name": "New"}, user_id="other-user")
+
+    read, write = fake_server.requests
+    assert read["query"] == {"userId": "other-user"}
+    assert write["json"] == {**ITEM, "Name": "New"}
+
+
+async def test_item_update_of_a_missing_item_writes_nothing(
+    fake_server: FakeServer, stack: Stack, client: Any
+) -> None:
+    with pytest.raises(JellyfinNotFoundError):
+        await stack.call(client.items.update, "missing", {"Name": "New"})
+
+    assert [r["method"] for r in fake_server.requests] == ["GET"]
 
 
 async def test_path_parameters_are_quoted(

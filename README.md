@@ -19,6 +19,9 @@ sessions = await client.get_sessions()
 
 await client.remote.pause(session_id)
 
+# change some metadata fields, keep the others
+await client.items.update(item_id, {"Genres": ["Drama", "Heist"]})
+
 # uploads and downloads
 await client.set_item_image(item_id, "Primary", body=png_bytes, content_type="image/png")
 async with client.stream(client.get_download_url(item_id, include_token=False)) as response:
@@ -54,7 +57,7 @@ All paths are below `src/jellyfin_client/`, except `spec/` and `tools/`.
 | `generated/urls.py` | generated | 35 URL builders for endpoints returning images, streams or files (shared by both stacks) |
 | `transport.py` | by hand | `Request`/`Response` and the `AsyncTransport`/`SyncTransport` protocols that adapters implement |
 | `_base.py` | by hand | Shared logic without I/O: auth header, URL builders, response decoding |
-| `_async/client.py`, `_async/remote.py`, `_async/websocket.py` | by hand | Client, address probing, WebSocket (KeepAlive, reconnect with backoff and jitter, resync callback) |
+| `_async/client.py`, `_async/remote.py`, `_async/items.py`, `_async/websocket.py` | by hand | Client, address probing, remote control, item updates, WebSocket (KeepAlive, reconnect with backoff and jitter, resync callback) |
 | `_sync/` | unasync | Sync client and WebSocket generated from `_async/` |
 | `adapters/aiohttp.py` | by hand | Async adapter on a caller-owned `aiohttp.ClientSession` |
 | `adapters/httpx.py` | by hand | Sync and async adapters on httpx, WebSocket via `websockets` |
@@ -82,7 +85,12 @@ Regenerate with `python tools/generate.py`.
   the caller, so the async stack never blocks the event loop on disk I/O.
 - **Flat generated methods, namespaced helpers.** The generated endpoint methods sit
   directly on the client; hand-written helpers get a namespace, starting with
-  `client.remote` (pause, seek, volume, mute, …).
+  `client.remote` (pause, seek, volume, mute, …) and `client.items`.
+- **Item updates keep the fields left out.** `POST /Items/{itemId}` sets most metadata
+  fields to what the body holds, so a body with only `Genres` clears the name, overview,
+  ratings and dates (`ItemUpdateController.UpdateItem`). `client.items.update()` reads the
+  item, applies the changes and sends all of it back, as Jellyfin Web does; the generated
+  `update_item()` says so in its docstring.
 - **401 and 403 are different errors.** `JellyfinAuthError` means the login is no longer
   valid; `JellyfinForbiddenError` means the user lacks permission (e.g. an admin-only
   request). Callers like Home Assistant must not start a reauth on the latter.

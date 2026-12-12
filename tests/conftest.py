@@ -37,6 +37,18 @@ DOWNLOAD_CHUNK = bytes(range(256)) * 64
 DOWNLOAD_CHUNKS = 32
 
 PUBLIC_INFO = {"Id": "server-1", "ServerName": "Test", "Version": "12.4.0"}
+# An item as GET /Items/{id} returns it; a field the spec does not know included.
+ITEM = {
+    "Id": "item-1",
+    "Name": "Movie",
+    "Overview": "Plot",
+    "ProductionYear": 2001,
+    "Genres": ["Drama"],
+    "LockData": True,
+    "People": [{"Name": "Ann", "Role": "Lead", "Type": "Actor"}],
+    "FieldFromTheFuture": 1,
+}
+
 SESSIONS = [
     {
         "Id": "session-1",
@@ -119,6 +131,12 @@ def build_app(fake: FakeServer) -> web.Application:
             return web.Response(status=401)
         return web.Response(status=204)
 
+    async def get_item(request: web.Request) -> web.Response:
+        await record(request)
+        if request.match_info["item_id"] != ITEM["Id"]:
+            return web.Response(status=404)
+        return web.json_response(ITEM)
+
     async def lyrics(request: web.Request) -> web.Response:
         await record(request)
         return web.json_response({"Lyrics": [{"Text": (await request.text()).strip()}]})
@@ -170,6 +188,8 @@ def build_app(fake: FakeServer) -> web.Application:
     app.router.add_post("/Sessions/{session_id}/Playing/{command}", no_content)
     app.router.add_post("/Sessions/{session_id}/Command", no_content)
     app.router.add_get("/ScheduledTasks", admin_only)
+    app.router.add_get("/Items/{item_id}", get_item)
+    app.router.add_post("/Items/{item_id}", no_content)
     app.router.add_get("/Items/{item_id}/Download", download)
     app.router.add_post("/Items/{item_id}/Images/{image_type}", no_content)
     app.router.add_post("/Audio/{item_id}/Lyrics", lyrics)
