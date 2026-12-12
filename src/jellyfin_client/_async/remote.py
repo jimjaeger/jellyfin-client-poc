@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 The jellyfin-client-poc contributors
+# SPDX-License-Identifier: MIT
 """Remote control of client sessions, available as ``client.remote``."""
 
 from __future__ import annotations

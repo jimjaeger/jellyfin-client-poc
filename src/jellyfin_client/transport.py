@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 The jellyfin-client-poc contributors
+# SPDX-License-Identifier: MIT
 """Transport protocols implemented by the HTTP adapters.
 
 The client core builds requests and interprets responses; adapters only move

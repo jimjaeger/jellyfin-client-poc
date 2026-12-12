@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 The jellyfin-client-poc contributors
+# SPDX-License-Identifier: MIT
 """Live probe of the sync stack in the shape jellyfin-mpv-shim uses it.
 
 A "player" client registers as a remote-controllable device and listens on

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 The jellyfin-client-poc contributors
+# SPDX-License-Identifier: MIT
 """Jellyfin client with models generated from the OpenAPI spec.
 
 Pick a stack and plug in a transport adapter:

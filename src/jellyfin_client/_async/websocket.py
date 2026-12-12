@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 The jellyfin-client-poc contributors
+# SPDX-License-Identifier: MIT
 """WebSocket for server-side events.
 
 The connection is driven by a single receive loop without helper tasks or

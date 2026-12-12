@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 The jellyfin-client-poc contributors
+# SPDX-License-Identifier: MIT
 """Client logic shared by the sync and async stacks; no I/O happens here."""
 
 from __future__ import annotations

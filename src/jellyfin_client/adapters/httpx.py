@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 The jellyfin-client-poc contributors
+# SPDX-License-Identifier: MIT
 """Sync and async transports based on httpx, with websockets for the WebSocket.
 
 ``httpx.Client(http2=True)`` enables HTTP/2 when the ``h2`` package is installed.

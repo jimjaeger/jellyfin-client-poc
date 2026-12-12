@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 The jellyfin-client-poc contributors
+# SPDX-License-Identifier: MIT
 """Find Jellyfin servers on the local network.
 
 Servers with auto discovery enabled answer a UDP query on port 7359 with a

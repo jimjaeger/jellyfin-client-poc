@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 The jellyfin-client-poc contributors
+# SPDX-License-Identifier: MIT
 """Tests for the REST client, run against every stack and adapter."""
 
 from __future__ import annotations

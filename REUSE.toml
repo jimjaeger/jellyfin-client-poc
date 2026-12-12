@@ -2,11 +2,12 @@ version = 1
 SPDX-PackageName = "jellyfin-client-poc"
 SPDX-PackageDownloadLocation = "https://github.com/jimjaeger/jellyfin-client-poc"
 
-# Everything written for this project, including the code tools/generate.py
-# writes into src/jellyfin_client/generated/ and _sync/.
+# Files that cannot carry a comment header (Markdown, TOML, JSON, ...). Python
+# files, the generated ones included, state the same in their first lines; a
+# header in a file wins over this rule.
 [[annotations]]
 path = "**"
-precedence = "aggregate"
+precedence = "closest"
 SPDX-FileCopyrightText = "2026 The jellyfin-client-poc contributors"
 SPDX-License-Identifier = "MIT"
 

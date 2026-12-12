@@ -191,5 +191,6 @@ environment `testpypi`.
 MIT, see [LICENSE](LICENSE), including the generated code. The exception is
 `spec/jellyfin-openapi.json`: it comes unchanged from repo.jellyfin.org, states no license
 of its own and is marked GPL-2.0-only, the license of the Jellyfin server it describes. It
-is not part of the wheel or the sdist. [REUSE.toml](REUSE.toml) records this per file in
-SPDX form, and CI checks it with `reuse lint`.
+is not part of the wheel or the sdist. Every Python file, generated or not, starts with
+SPDX license lines; [REUSE.toml](REUSE.toml) covers the files that cannot, and CI checks
+both with `reuse lint`.
