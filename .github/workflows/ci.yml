@@ -37,6 +37,17 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
 
+  reuse:
+    name: REUSE (SPDX license info)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - run: uvx --from "reuse[charset-normalizer]" reuse lint
+
   test:
     name: pytest (${{ matrix.os }}, py${{ matrix.python }}${{ matrix.resolution == 'lowest-direct' && ', lowest deps' || '' }})
     runs-on: ${{ matrix.os }}

@@ -1,0 +1,21 @@
+version = 1
+SPDX-PackageName = "jellyfin-client-poc"
+SPDX-PackageDownloadLocation = "https://github.com/jimjaeger/jellyfin-client-poc"
+
+# Everything written for this project, including the code tools/generate.py
+# writes into src/jellyfin_client/generated/ and _sync/.
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The jellyfin-client-poc contributors"
+SPDX-License-Identifier = "MIT"
+
+# The Jellyfin OpenAPI spec 12.4.0, downloaded unchanged from repo.jellyfin.org.
+# It states no license of its own; its descriptions come from the Jellyfin
+# server source, so it is marked with the server's license. The spec is not
+# part of the wheel or the sdist.
+[[annotations]]
+path = "spec/jellyfin-openapi.json"
+precedence = "override"
+SPDX-FileCopyrightText = "Jellyfin Contributors"
+SPDX-License-Identifier = "GPL-2.0-only"
