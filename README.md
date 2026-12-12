@@ -177,6 +177,13 @@ CI runs these on Linux (Python 3.12 to 3.14, and the lowest declared dependency
 versions), Windows and macOS, checks that the generated code matches the spec and builds
 the wheel.
 
+## Spec updates
+
+Every Monday the `Spec update` workflow downloads the current stable spec from
+repo.jellyfin.org. If it changed, it regenerates the code and opens a pull request on the
+`spec-update` branch with oasdiff's breaking changes and changelog, and starts CI on it.
+The breaking changes decide the next version; the README counts are updated by hand.
+
 ## Releases
 
 The version comes from the git tag (hatch-vcs). Pushing a tag `v0.0.2` runs all of CI,

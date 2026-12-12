@@ -1,0 +1,149 @@
+name: Spec update
+
+# Weekly: fetch the current stable Jellyfin OpenAPI spec. If it differs from
+# the committed one, regenerate the code and open (or refresh) a pull request
+# on the spec-update branch, with oasdiff's breaking changes and changelog.
+on:
+  schedule:
+    - cron: "17 5 * * 1"       # Mondays 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  FORCE_COLOR: "1"
+  UV_PYTHON_PREFERENCE: only-managed
+  SPEC_URL: https://repo.jellyfin.org/files/openapi/jellyfin-openapi-stable.json
+  SPEC: spec/jellyfin-openapi.json
+  BRANCH: spec-update
+  OASDIFF_VERSION: "1.43.0"
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write          # push the spec-update branch
+      pull-requests: write     # open or refresh the pull request
+      actions: write           # start CI on the branch, see the last step
+    steps:
+      - uses: actions/checkout@v7
+        # Credentials stay, as this job pushes the branch; it runs no code
+        # from pull requests, only the committed generator.
+
+      - name: Download the stable spec
+        id: spec
+        run: |
+          git show "HEAD:$SPEC" > "$RUNNER_TEMP/old.json"
+          curl -fsSL --retry 3 -o "$SPEC" "$SPEC_URL"
+          old=$(jq -r .info.version "$RUNNER_TEMP/old.json")
+          new=$(jq -r .info.version "$SPEC")
+          echo "old=$old" >> "$GITHUB_OUTPUT"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          if git diff --quiet -- "$SPEC"; then
+            echo "Spec $old is current." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Spec changed: $old -> $new" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: astral-sh/setup-uv@v7
+        if: steps.spec.outputs.changed == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Regenerate the code
+        if: steps.spec.outputs.changed == 'true'
+        env:
+          OLD: ${{ steps.spec.outputs.old }}
+          NEW: ${{ steps.spec.outputs.new }}
+        run: |
+          uv sync
+          # Fails on constructs the generator does not know: the run turns red
+          # instead of producing wrong types.
+          uv run python tools/generate.py | tee "$RUNNER_TEMP/generate.txt"
+          sed -i "s/Stable spec $OLD from/Stable spec $NEW from/" README.md
+          sed -i "s/OpenAPI spec $OLD, downloaded/OpenAPI spec $NEW, downloaded/" REUSE.toml
+
+      - name: Compare the specs with oasdiff
+        if: steps.spec.outputs.changed == 'true'
+        run: |
+          cd "$RUNNER_TEMP"
+          base="https://github.com/oasdiff/oasdiff/releases/download/v$OASDIFF_VERSION"
+          tarball="oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLO --retry 3 "$base/$tarball"
+          curl -fsSLO --retry 3 "$base/checksums.txt"
+          sha256sum --check --ignore-missing checksums.txt
+          mkdir oasdiff-bin
+          tar xzf "$tarball" -C oasdiff-bin
+          oasdiff-bin/oasdiff breaking old.json "$GITHUB_WORKSPACE/$SPEC" --format markdown > breaking.md
+          oasdiff-bin/oasdiff changelog old.json "$GITHUB_WORKSPACE/$SPEC" --format markdown > changelog.md
+          cat breaking.md changelog.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Push the branch and open or refresh the pull request
+        if: steps.spec.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OLD: ${{ steps.spec.outputs.old }}
+          NEW: ${{ steps.spec.outputs.new }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git add -A
+          git commit -q -m "Update the Jellyfin OpenAPI spec to $NEW" \
+            -m "Downloaded from $SPEC_URL and regenerated with tools/generate.py."
+          # Last week's run may have pushed the same result: then leave the
+          # branch, its pull request and its CI run alone.
+          if git fetch -q origin "$BRANCH" 2>/dev/null && git diff --quiet FETCH_HEAD HEAD; then
+            echo "Branch $BRANCH already has this result." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git push --force origin "$BRANCH"
+
+          body="$RUNNER_TEMP/body.md"
+          {
+            echo "The stable Jellyfin OpenAPI spec changed from **$OLD** to **$NEW**."
+            echo "The code is regenerated; the full changelog is in the run's summary."
+            echo
+            echo "Before merging:"
+            echo "- [ ] Breaking changes below: they decide the next version (patch, minor or major)"
+            echo "- [ ] Counts in README.md's layout table, from the generator output below"
+            echo "- [ ] New WebSocket message types or deprecations that need hand-written code"
+            echo
+            echo "### Generator output"
+            echo '```'
+            cat "$RUNNER_TEMP/generate.txt"
+            echo '```'
+            echo
+            echo "### Breaking changes (oasdiff)"
+            if [ -s "$RUNNER_TEMP/breaking.md" ]; then cat "$RUNNER_TEMP/breaking.md"; else echo "None."; fi
+            echo
+            echo "### Changelog (oasdiff)"
+            cat "$RUNNER_TEMP/changelog.md"
+          } > "$body"
+          # A pull request body holds at most 65536 characters.
+          if [ "$(wc -c < "$body")" -gt 60000 ]; then
+            head -c 60000 "$body" > "$body.cut"
+            printf '\n\n… cut; the full changelog is in the run summary: %s\n' \
+              "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$body.cut"
+            mv "$body.cut" "$body"
+          fi
+
+          title="Update the Jellyfin OpenAPI spec to $NEW"
+          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$title" --body-file "$body"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$body"
+          fi
+
+          # Pushes and pull requests made with GITHUB_TOKEN start no workflows;
+          # workflow_dispatch is the exception, so start CI on the branch here.
+          gh workflow run ci.yml --ref "$BRANCH"
